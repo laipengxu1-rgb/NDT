@@ -1,0 +1,30 @@
+{
+  "updated": "2026-12-05",
+  "windows": 1406421,
+  "signs": 34032,
+  "storefronts": 47540,
+  "lampposts": 144995,
+  "lampDistrictCounts": {
+    "Central & Western": 5041,
+    "Eastern": 3796,
+    "Islands": 11018,
+    "Kowloon City": 5031,
+    "Kwai Tsing": 7008,
+    "Kwun Tong": 4757,
+    "North": 14675,
+    "Others": 174,
+    "Sai Kung": 9654,
+    "Sha Tin": 11917,
+    "Sham Shui Po": 4178,
+    "Southern": 4373,
+    "Tai Po": 11155,
+    "Tsuen Wan": 6812,
+    "Tuen Mun": 9144,
+    "Wan Chai": 3947,
+    "Wong Tai Sin": 2358,
+    "Yau Tsim Mong": 4732,
+    "Yuen Long": 25225
+  },
+  "coverage_note": "Window and facade datasets include all 18 district full batches; this describes processed coverage, not every real-world object.",
+  "excluded_lamp_rows": 0
+}

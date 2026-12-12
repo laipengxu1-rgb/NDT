@@ -1,0 +1,1368 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lite · Nighttime digital twin · Hong Kong · Lite</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/cesium@1.123.1/Build/Cesium/Widgets/widgets.css"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: rgba(7, 12, 18, 0.91);
+        --line: rgba(171, 207, 216, 0.22);
+        --muted: #92a1a8;
+        --cyan: #00eaff;
+        --pink: #d85bb7;
+        --orange: #ff9f1c;
+        --lamp: #8ddcff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body,
+      #map {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        font-family: Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+        color: #edf2f4;
+      }
+      .topbar {
+        position: absolute;
+        z-index: 5;
+        left: 28px;
+        right: 28px;
+        top: 22px;
+        display: flex;
+        justify-content: space-between;
+        pointer-events: none;
+      }
+      .eyebrow {
+        margin: 0 0 6px;
+        color: #7f9199;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.17em;
+      }
+      .topbar h1 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.15;
+      }
+      .status {
+        max-width: 48vw;
+        padding: 9px 13px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        background: var(--bg);
+        font-size: 11px;
+        color: #c9d3d6;
+      }
+      .status i {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin-right: 8px;
+        border-radius: 50%;
+        background: #7ee2a8;
+        box-shadow: 0 0 10px #7ee2a8;
+      }
+      .panel {
+        position: absolute;
+        z-index: 6;
+        left: 28px;
+        top: 92px;
+        width: 340px;
+        max-height: calc(100vh - 120px);
+        overflow: auto;
+        padding: 17px 18px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: var(--bg);
+        box-shadow: 0 18px 55px rgba(0, 0, 0, 0.42);
+        backdrop-filter: blur(16px);
+      }
+      .main-panel {
+        left: 278px;
+        transition:
+          transform 0.22s ease,
+          opacity 0.18s ease;
+      }
+      .sidebar-collapsed .main-panel {
+        transform: translateX(-650px);
+        opacity: 0;
+        pointer-events: none;
+      }
+      .panel-toggle {
+        position: absolute;
+        z-index: 7;
+        left: 618px;
+        top: 108px;
+        width: 29px;
+        min-height: 54px;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-left: 0;
+        border-radius: 0 5px 5px 0;
+        background: rgba(12, 21, 29, 0.94);
+        color: #d9e7eb;
+        font:
+          700 22px/1 "Segoe UI",
+          sans-serif;
+        box-shadow: 8px 10px 24px rgba(0, 0, 0, 0.26);
+        transition:
+          left 0.22s ease,
+          background 0.18s ease;
+      }
+      .panel-toggle:hover {
+        background: #1b303d;
+      }
+      .sidebar-collapsed .panel-toggle {
+        left: 0;
+        border-left: 1px solid var(--line);
+        border-radius: 0 5px 5px 0;
+      }
+      .section {
+        padding-bottom: 15px;
+        margin-bottom: 15px;
+        border-bottom: 1px solid rgba(171, 207, 216, 0.14);
+      }
+      .section:last-child {
+        border-bottom: 0;
+        margin-bottom: 0;
+      }
+      .section-title {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 12px;
+      }
+      .section-title b {
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        font-size: 9px;
+        color: #8da0a8;
+      }
+      .section-title h2 {
+        margin: 0;
+        font-size: 12px;
+        letter-spacing: 0.04em;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .metric {
+        padding: 9px 10px;
+        border: 1px solid rgba(171, 207, 216, 0.14);
+        background: rgba(255, 255, 255, 0.025);
+      }
+      .metric span {
+        display: block;
+        font-size: 9px;
+        color: #87979e;
+      }
+      .metric strong {
+        display: block;
+        margin-top: 6px;
+        font-size: 15px;
+      }
+      .cyan {
+        color: var(--cyan);
+      }
+      .pink {
+        color: var(--pink);
+      }
+      .orange {
+        color: var(--orange);
+      }
+      .lamp {
+        color: var(--lamp);
+      }
+      .buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+        margin-top: 10px;
+      }
+      button {
+        min-height: 31px;
+        border: 0;
+        border-radius: 3px;
+        background: #d7e0e3;
+        color: #071016;
+        font: 600 10px inherit;
+        cursor: pointer;
+      }
+      button.off {
+        background: rgba(255, 255, 255, 0.07);
+        color: #aebbc0;
+        border: 1px solid var(--line);
+      }
+      button.wide {
+        grid-column: 1/-1;
+        background: rgba(255, 255, 255, 0.07);
+        color: #d2dcdf;
+        border: 1px solid var(--line);
+      }
+      button.apply {
+        grid-column: 1/-1;
+        background: #eff4f5;
+        color: #071016;
+      }
+      .micro {
+        margin: 9px 0 0;
+        color: #829198;
+        font-size: 9px;
+        line-height: 1.45;
+      }
+      .layer-panel {
+        position: absolute;
+        z-index: 6;
+        left: 22px;
+        top: 92px;
+        width: 236px;
+        min-height: 520px;
+        padding: 18px 16px 20px;
+        background: linear-gradient(
+          180deg,
+          rgba(8, 11, 15, 0.66),
+          rgba(8, 11, 15, 0.54)
+        );
+        box-shadow: 0 12px 38px rgba(0, 0, 0, 0.16);
+        backdrop-filter: blur(7px);
+      }
+      .layer-panel h3 {
+        margin: 0 0 16px;
+        font-size: 16px;
+        font-weight: 750;
+      }
+      .layer-group {
+        padding: 3px 0 14px;
+      }
+      .layer-group + .layer-group {
+        padding-top: 14px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .layer-row {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 9px;
+        min-height: 27px;
+        margin: 0;
+        color: #e0e5e7;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .layer-row input {
+        width: 13px;
+        height: 13px;
+        margin: 0;
+        accent-color: #e8edef;
+      }
+      .layer-swatch {
+        flex: 0 0 auto;
+        width: 8px;
+        height: 8px;
+        border-radius: 1px;
+        background: var(--layer-color);
+      }
+      .layer-swatch.outline {
+        background: transparent;
+        border: 1px solid #cbd3d6;
+      }
+      .layer-row:hover {
+        color: #fff;
+      }
+      .layer-row.disabled {
+        color: #899196;
+        cursor: default;
+      }
+      .layer-row.disabled input {
+        opacity: 0.55;
+      }
+      .layer-row.disabled .layer-swatch {
+        opacity: 0.6;
+      }
+      label {
+        display: flex;
+        justify-content: space-between;
+        margin: 10px 0 2px;
+        color: #9aa8ae;
+        font-size: 9px;
+      }
+      output {
+        color: #e7edef;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: #dce7e9;
+      }
+      .legend {
+        position: absolute;
+        z-index: 5;
+        right: 28px;
+        bottom: 22px;
+        width: 310px;
+        padding: 15px 17px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--bg);
+        box-shadow: 0 14px 45px rgba(0, 0, 0, 0.42);
+        backdrop-filter: blur(16px);
+      }
+      .legend h2 {
+        margin: 0 0 12px;
+        font-size: 13px;
+      }
+      .legend-grid {
+        display: grid;
+        grid-template-columns: 1fr 1.25fr;
+        gap: 9px 15px;
+        font-size: 10px;
+        color: #c7d0d3;
+      }
+      .legend-grid div {
+        display: flex;
+        align-items: center;
+        white-space: nowrap;
+      }
+      .sw {
+        display: inline-block;
+        width: 14px;
+        height: 10px;
+        margin-right: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.65);
+      }
+      .dot {
+        width: 11px;
+        height: 11px;
+        border: 1px solid #fff;
+        border-radius: 50%;
+        background: var(--lamp);
+        box-shadow: 0 0 12px 3px var(--lamp);
+      }
+      .bld {
+        background: rgba(169, 181, 189, 0.35);
+        border-color: #89969f;
+      }
+      .visual-map {
+        background: linear-gradient(135deg, #7d8d91, #c0a17d 48%, #667f78);
+        border-color: #d4c5a8;
+      }
+      .sign {
+        background: var(--pink);
+        border: 0;
+        opacity: 0.72;
+      }
+      .window {
+        border: 2px solid #fff;
+        background: var(--cyan);
+        box-shadow: 0 0 10px 2px var(--cyan);
+      }
+      .store {
+        background: var(--orange);
+        border: 0;
+      }
+      .ntl {
+        background: linear-gradient(90deg, #5d2f1e, #ffe4b2);
+        border: 0;
+      }
+      .outline {
+        background: transparent;
+      }
+      .detail {
+        display: none;
+        left: auto;
+        right: 28px;
+        top: 92px;
+        width: 310px;
+        max-height: 420px;
+      }
+      .detail.open {
+        display: block;
+      }
+      .detail button {
+        position: absolute;
+        right: 12px;
+        top: 10px;
+        background: transparent;
+        color: #d9e1e4;
+        font-size: 18px;
+      }
+      .detail h2 {
+        margin: 5px 25px 12px 0;
+        font-size: 14px;
+      }
+      .detail dl {
+        margin: 0;
+      }
+      .detail dl div {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 7px 0;
+        border-bottom: 1px solid rgba(171, 207, 216, 0.11);
+        font-size: 10px;
+      }
+      .detail dt {
+        color: #84949b;
+      }
+      .detail dd {
+        margin: 0;
+        text-align: right;
+      }
+      .cesium-viewer-bottom,
+      .cesium-viewer-toolbar {
+        display: none !important;
+      }
+      @media (max-width: 800px) {
+        .layer-panel {
+          left: 8px;
+          top: 78px;
+          width: 214px;
+          min-height: 480px;
+          padding: 16px 14px;
+        }
+        .main-panel {
+          left: 234px;
+          top: 78px;
+          width: 300px;
+        }
+        .panel-toggle {
+          left: 534px;
+          top: 94px;
+        }
+        .sidebar-collapsed .panel-toggle {
+          left: 0;
+        }
+        .topbar {
+          left: 14px;
+          right: 14px;
+          top: 14px;
+        }
+        .topbar .status {
+          display: none;
+        }
+        .legend {
+          right: 12px;
+          bottom: 12px;
+          width: 280px;
+        }
+      }
+      /* Right-side layer navigation; legacy values stay hidden for renderer defaults. */
+      .layer-panel {
+        left: auto;
+        right: 22px;
+        max-height: calc(100vh - 210px);
+        min-height: 0;
+        overflow-y: auto;
+      }
+      .detail {
+        right: auto;
+        left: 28px;
+      }
+      @media (max-width: 800px) {
+        .layer-panel {
+          left: auto;
+          right: 8px;
+          max-height: calc(100vh - 180px);
+          min-height: 0;
+        }
+        .detail {
+          left: 8px;
+          right: auto;
+          width: min(310px, calc(100vw - 32px));
+        }
+      }
+      .analysis-panel {
+        position: absolute;
+        z-index: 8;
+        left: 22px;
+        top: 80px;
+        width: 285px;
+        max-height: calc(100vh - 110px);
+        overflow: auto;
+        padding: 16px;
+        background: rgba(7, 12, 18, 0.94);
+        border: 1px solid #334951;
+        border-radius: 6px;
+        font:
+          13px/1.6 "Segoe UI",
+          sans-serif;
+      }
+      .analysis-panel h3 {
+        margin: 0 0 12px;
+      }
+      .analysis-panel button {
+        width: 100%;
+        margin: 4px 0;
+        padding: 9px;
+        background: #17313c;
+        color: #edfaff;
+        border: 1px solid #3d6474;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .analysis-panel button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .analysis-buttons {
+        display: flex;
+        gap: 8px;
+      }
+      .analysis-panel p {
+        color: #b5c7ce;
+      }
+      .analysis-panel .anote {
+        font-size: 11px;
+        color: #8ea4ae;
+      }
+      .selection-box {
+        position: fixed;
+        z-index: 20;
+        pointer-events: none;
+        border: 2px solid #00e8f4;
+        background: #00e8f422;
+      }
+      .ascale {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+      }
+      .ascale span {
+        flex: 1;
+        height: 9px;
+        background: linear-gradient(90deg, blue, cyan, lime, yellow, red);
+      }
+      @media (max-width: 650px) {
+        .analysis-panel {
+          left: 8px;
+          width: 220px;
+          top: 65px;
+        }
+        .layer-panel {
+          width: 160px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <header class="topbar">
+      <div>
+        <h1>Nighttime digital twin<br /><span>Hong Kong · Lite</span></h1>
+      </div>
+      <span id="status" hidden></span>
+    </header>
+    <aside id="layerPanel" class="layer-panel">
+      <h3>Layers</h3>
+      <div class="layer-group">
+        <label class="layer-row"
+          ><input type="checkbox" data-layer-toggle="building" checked /><i
+            class="layer-swatch"
+            style="--layer-color: #808a90"
+          ></i
+          ><span>3D buildings</span></label
+        >
+        <label class="layer-row"
+          ><input type="checkbox" data-layer-toggle="outline" checked /><i
+            class="layer-swatch outline"
+          ></i
+          ><span>Building outlines</span></label
+        >
+      </div>
+      <div class="layer-group">
+        <label class="layer-row"
+          ><input type="checkbox" data-layer-toggle="lamp" checked /><i
+            class="layer-swatch"
+            style="--layer-color: #8ddcff; border-radius: 50%"
+          ></i
+          ><span>Streetlights</span></label
+        >
+        <label class="layer-row"
+          ><input type="checkbox" data-layer-toggle="sign" checked /><i
+            class="layer-swatch"
+            style="--layer-color: #d85bb7"
+          ></i
+          ><span>Signs / billboards</span></label
+        >
+        <label class="layer-row"
+          ><input type="checkbox" data-layer-toggle="store" checked /><i
+            class="layer-swatch"
+            style="--layer-color: #ffb22b"
+          ></i
+          ><span>Storefronts</span></label
+        >
+        <label class="layer-row"
+          ><input type="checkbox" data-layer-toggle="window" checked /><i
+            class="layer-swatch"
+            style="--layer-color: #00e8f4"
+          ></i
+          ><span>Windows</span></label
+        >
+      </div>
+      <div class="layer-group">
+        <label class="layer-row"
+          ><input type="checkbox" data-layer-toggle="ntl" checked /><i
+            class="layer-swatch"
+            style="--layer-color: #c78b55"
+          ></i
+          ><span>SDGSAT-1 nightlight</span></label
+        >
+      </div>
+    </aside>
+    <aside id="controlPanel" hidden inert style="display: none !important">
+      <section class="section">
+        <div class="section-title">
+          <b>01</b>
+          <h2>场景图层</h2>
+        </div>
+        <div class="metrics">
+          <div class="metric">
+            <span>10m NTL 底图</span><strong id="ntlState">载入中</strong>
+          </div>
+          <div class="metric">
+            <span>3D Spatial Data 体块</span><strong id="bldState">连接中</strong>
+          </div>
+          <div class="metric">
+            <span>全港官方路灯</span><strong class="lamp" id="lampCount">0</strong>
+          </div>
+          <div class="metric">
+            <span>香港十八区窗户</span><strong class="cyan" id="windowCount">0</strong>
+          </div>
+          <div class="metric">
+            <span>新模型广告牌</span><strong class="pink" id="signCount">0</strong>
+          </div>
+          <div class="metric">
+            <span>新模型店铺</span><strong class="orange" id="storeCount">0</strong>
+          </div>
+        </div>
+        <div class="buttons">
+          <button id="visualMapToggle" class="wide off">
+            打开 3D Visualization Map 底图</button
+          ><button id="reset" class="wide">恢复全香港总览视角</button>
+        </div>
+        <p class="micro">
+          3D Visualization Map 首次打开时按需加载官方 F2
+          实景瓦片，可能需要稍候。它与体块建筑分别控制。<br />总览：左键旋转 · Shift +
+          左键平移 · 滚轮缩放<br />人视角：左拖环视 · WASD 移动 · Q/E 升降 · Shift 加速
+          · Esc 返回
+        </p>
+      </section>
+      <section class="section">
+        <div class="section-title">
+          <b>02</b>
+          <h2>新模型识别显示</h2>
+        </div>
+        <label>广告牌／店铺最低置信度 <output id="confOut">0.25</output></label
+        ><input
+          id="confidence"
+          type="range"
+          min="0.25"
+          max="0.95"
+          step="0.05"
+          value="0.25"
+        /><label>窗户最低置信度 <output id="windowConfOut">0.50</output></label
+        ><input
+          id="windowConfidence"
+          type="range"
+          min="0.25"
+          max="0.95"
+          step="0.05"
+          value="0.50"
+        /><label>立面框透明度 <output id="alphaOut">90%</output></label
+        ><input id="alpha" type="range" min="0.25" max="1" step="0.05" value="0.9" />
+        <div class="buttons">
+          <button id="apply" class="apply">应用识别显示设置</button>
+        </div>
+        <p class="micro">
+          亮蓝色为香港十八区已识别窗户，并保留轻微远景增强；粉色为广告牌，橙色为店铺。窗户阈值可调至
+          0.25，原始CSV结果仍完整保留。
+        </p>
+      </section>
+      <section class="section">
+        <div class="section-title">
+          <b>03</b>
+          <h2>底图与体块建筑显示</h2>
+        </div>
+        <label>NTL 底图不透明度 <output id="ntlOut">50%</output></label
+        ><input
+          id="ntlAlpha"
+          type="range"
+          min="0.05"
+          max="1"
+          step="0.05"
+          value="0.5"
+        /><label>体块建筑不透明度 <output id="bldOut">65%</output></label
+        ><input
+          id="bldAlpha"
+          type="range"
+          min="0.05"
+          max="1"
+          step="0.05"
+          value="0.65"
+        />
+      </section>
+    </aside>
+    <aside id="detail" class="panel detail">
+      <button id="closeDetail">×</button>
+      <p class="eyebrow">SELECTED OBJECT</p>
+      <h2 id="detailTitle"></h2>
+      <dl id="detailRows"></dl>
+    </aside>
+
+    <script src="./scripts/runtime-config.js?v=20261020-key-restored"></script>
+    <script src="https://cdn.jsdelivr.net/npm/cesium@1.123.1/Build/Cesium/Cesium.js"></script>
+    <script>
+      (async () => {
+        const C = window.Cesium;
+        C.Ion.defaultAccessToken = "";
+        const $ = (id) => document.getElementById(id),
+          fmt = (n) => Number(n || 0).toLocaleString();
+        const viewer = new C.Viewer("map", {
+          orderIndependentTranslucency: false,
+          baseLayer: false,
+          animation: false,
+          timeline: false,
+          geocoder: false,
+          homeButton: false,
+          sceneModePicker: false,
+          navigationHelpButton: false,
+          infoBox: false,
+          selectionIndicator: false,
+          fullscreenButton: false,
+          baseLayerPicker: false,
+          skyAtmosphere: false,
+          requestRenderMode: true,
+        });
+        viewer.useBrowserRecommendedResolution = false;
+        viewer.resolutionScale = 1;
+        const scene = viewer.scene;
+        scene.backgroundColor = C.Color.BLACK;
+        scene.skyBox.show = false;
+        scene.sun.show = false;
+        scene.moon.show = false;
+        scene.globe.show = true;
+        scene.globe.baseColor = C.Color.BLACK;
+        const ctrl = scene.screenSpaceCameraController;
+        ctrl.minimumZoomDistance = 10;
+        ctrl.maximumZoomDistance = 140000;
+        ctrl.inertiaZoom = 0.84;
+        ctrl.zoomFactor = 1.8;
+        ctrl.maximumMovementRatio = 0.035;
+        ctrl.enableLook = false;
+        ctrl.rotateEventTypes = C.CameraEventType.LEFT_DRAG;
+        const state = {
+          ntl: null,
+          building: null,
+          visualMap: null,
+          lamp: null,
+          window: null,
+          sign: null,
+          store: null,
+          wData: null,
+          fData: null,
+          lData: null,
+        };
+        window.ndtContext = { viewer, C, state };
+        import("./scripts/area-analysis.js?v=20261205");
+        const show = {
+          ntl: true,
+          building: true,
+          outline: true,
+          visualMap: false,
+          lamp: true,
+          window: true,
+          sign: true,
+          store: true,
+        };
+        const overview = () => {
+          ctrl.minimumZoomDistance = 10;
+          ctrl.enableRotate = true;
+          ctrl.enableTilt = true;
+          ctrl.enableLook = false;
+          ctrl.rotateEventTypes = C.CameraEventType.LEFT_DRAG;
+          viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);
+          viewer.camera.setView({
+            destination: C.Cartesian3.fromDegrees(114.151, 22.365, 61000),
+            orientation: { heading: 0, pitch: C.Math.toRadians(-90), roll: 0 },
+          });
+          scene.requestRender();
+        };
+        overview();
+        if (new URLSearchParams(location.search).get("view") === "sha-tin") {
+          viewer.camera.setView({
+            destination: C.Cartesian3.fromDegrees(114.195, 22.382, 2600),
+            orientation: {
+              heading: C.Math.toRadians(15),
+              pitch: C.Math.toRadians(-45),
+              roll: 0,
+            },
+          });
+          scene.requestRender();
+        }
+        scene.preRender.addEventListener(() => {
+          if (scene.mode === C.SceneMode.SCENE3D && Math.abs(viewer.camera.roll) > 1e-5)
+            viewer.camera.setView({
+              orientation: {
+                heading: viewer.camera.heading,
+                pitch: viewer.camera.pitch,
+                roll: 0,
+              },
+            });
+        });
+        try {
+          const p = await C.SingleTileImageryProvider.fromUrl(
+            "./ntl10m/hong_kong_ntl_10m_hk_masked.png?v=20261019-hk-boundary",
+            { rectangle: C.Rectangle.fromDegrees(113.8, 22.13, 114.5, 22.58) },
+          );
+          state.ntl = viewer.imageryLayers.addImageryProvider(p);
+          state.ntl.alpha = 0.5;
+          state.ntl.colorToAlpha = C.Color.BLACK;
+          state.ntl.colorToAlphaThreshold = 0.12;
+          $("ntlState").textContent = "KX10 · 香港范围";
+        } catch (e) {
+          $("ntlState").textContent = "加载失败";
+          console.error(e);
+        }
+        const key = window.RUNTIME_CONFIG?.spatialDataApiKey;
+        if (key) {
+          try {
+            const resource = new C.Resource({
+              url: "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/building/tileset.json",
+              queryParameters: { key },
+            });
+            state.building = await C.Cesium3DTileset.fromUrl(resource, {
+              maximumScreenSpaceError: 12,
+              dynamicScreenSpaceError: true,
+              skipLevelOfDetail: true,
+              enableShowOutline: true,
+              showOutline: show.outline,
+              outlineColor: C.Color.WHITE.withAlpha(0.28),
+            });
+            state.building.style = new C.Cesium3DTileStyle({
+              color: "color('#a9b5bd', 0.65)",
+            });
+            state.building.show = show.building;
+            scene.primitives.add(state.building);
+            $("bldState").textContent = "已加载 · 65%";
+          } catch (e) {
+            $("bldState").textContent = "加载失败";
+            console.error(e);
+          }
+        } else $("bldState").textContent = "未配置 Key";
+        const visualMapButton = $("visualMapToggle");
+        const toggleVisualMap = async () => {
+          if (state.visualMap) {
+            show.visualMap = !show.visualMap;
+            state.visualMap.show = show.visualMap;
+            visualMapButton.classList.toggle("off", !show.visualMap);
+            visualMapButton.textContent =
+              (show.visualMap ? "隐藏" : "显示") + " 3D Visualization Map 底图";
+            scene.requestRender();
+            return;
+          }
+          const visualKey = window.RUNTIME_CONFIG?.hk3dApiKey;
+          if (!visualKey) {
+            visualMapButton.textContent = "未配置 3D Visualization Map Key";
+            return;
+          }
+          visualMapButton.disabled = true;
+          visualMapButton.textContent = "正在加载 3D Visualization Map…";
+          $("status").textContent = "正在连接香港 3D Visualization Map F2 实景瓦片…";
+          try {
+            const resource = new C.Resource({
+              url: "https://data.map.gov.hk/api/3d-data/3dtiles/f2/tileset.json",
+              queryParameters: { key: visualKey },
+            });
+            state.visualMap = await C.Cesium3DTileset.fromUrl(resource, {
+              maximumScreenSpaceError: 8,
+              dynamicScreenSpaceError: true,
+              skipLevelOfDetail: false,
+              preferLeaves: true,
+              preloadWhenHidden: false,
+            });
+            scene.primitives.add(state.visualMap);
+            show.visualMap = true;
+            visualMapButton.classList.remove("off");
+            visualMapButton.textContent = "隐藏 3D Visualization Map 底图";
+            $("status").textContent =
+              "3D Visualization Map 已打开 · F2 实景瓦片按视野持续加载";
+            scene.requestRender();
+          } catch (e) {
+            visualMapButton.classList.add("off");
+            visualMapButton.textContent = "加载失败 · 点击重试 3D Visualization Map";
+            $("status").textContent = "3D Visualization Map 加载失败，请点击按钮重试";
+            console.error(e);
+          } finally {
+            visualMapButton.disabled = false;
+          }
+        };
+        visualMapButton.onclick = toggleVisualMap;
+        const makePolys = (items, coord, color, kind, visible) => {
+          if (!items.length) return null;
+          const css = C.Color.fromCssColorString(color),
+            requested = +$("alpha").value,
+            surfaceAlpha =
+              kind === "sign" ? Math.min(0.58, requested) : Math.min(0.78, requested),
+            pointAlpha = kind === "sign" ? 0.72 : 0.86,
+            instances = items.map(
+              (p) =>
+                new C.GeometryInstance({
+                  geometry: new C.PolygonGeometry({
+                    polygonHierarchy: new C.PolygonHierarchy(
+                      coord(p).map((q) => C.Cartesian3.fromDegrees(q[0], q[1], q[2])),
+                    ),
+                    perPositionHeight: true,
+                    vertexFormat: C.PerInstanceColorAppearance.VERTEX_FORMAT,
+                  }),
+                  attributes: {
+                    color: C.ColorGeometryInstanceAttribute.fromColor(
+                      css.withAlpha(surfaceAlpha),
+                    ),
+                    distanceDisplayCondition:
+                      new C.DistanceDisplayConditionGeometryInstanceAttribute(0, 6500),
+                  },
+                  id: { kind, props: p },
+                }),
+            );
+          const group = new C.PrimitiveCollection(),
+            surface = new C.Primitive({
+              geometryInstances: instances,
+              appearance: new C.PerInstanceColorAppearance({
+                translucent: true,
+                closed: false,
+                flat: true,
+                renderState: { depthTest: { enabled: false }, depthMask: false },
+              }),
+              asynchronous: true,
+              allowPicking: true,
+            }),
+            points = new C.PointPrimitiveCollection({
+              blendOption: C.BlendOption.OPAQUE_AND_TRANSLUCENT,
+            });
+          for (const p of items) {
+            const c = coord(p),
+              n = c.length,
+              lon = c.reduce((s, q) => s + q[0], 0) / n,
+              lat = c.reduce((s, q) => s + q[1], 0) / n,
+              z = c.reduce((s, q) => s + q[2], 0) / n + 0.25;
+            points.add({
+              position: C.Cartesian3.fromDegrees(lon, lat, z),
+              pixelSize: kind === "sign" ? 2.4 : 2.5,
+              color: css.withAlpha(pointAlpha),
+              outlineColor: C.Color.WHITE.withAlpha(0.18),
+              outlineWidth: 0.25,
+              scaleByDistance: new C.NearFarScalar(300, 1.2, 100000, 0.55),
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+              id: { kind, props: p },
+            });
+          }
+          group.add(surface);
+          group.add(points);
+          group.show = visible;
+          scene.primitives.add(group);
+          return group;
+        };
+        const curtain = (p) =>
+          p.c === "storefront" &&
+          p.w * p.h > 60 &&
+          p.h > 5.5 &&
+          Math.min(...p.p.map((q) => q[2])) > 8;
+        const nearby = (p, coords) => {
+          const c = viewer.camera.positionCartographic;
+          if (c.height > 16000) return true;
+          const a = coords(p)[0];
+          return (
+            Math.abs(a[0] - C.Math.toDegrees(c.longitude)) < 0.045 &&
+            Math.abs(a[1] - C.Math.toDegrees(c.latitude)) < 0.045
+          );
+        };
+        const rebuildFacade = () => {
+          if (!state.fData) return;
+          for (const k of ["sign", "store"])
+            if (state[k]) scene.primitives.remove(state[k]);
+          const min = +$("confidence").value,
+            signs = state.fData.objects.filter(
+              (p) => p.c === "sign" && p.conf >= min && nearby(p, (p) => p.p),
+            ),
+            stores = state.fData.objects.filter(
+              (p) =>
+                p.c === "storefront" &&
+                p.conf >= min &&
+                !curtain(p) &&
+                nearby(p, (p) => p.p),
+            );
+          state.sign = makePolys(signs, (p) => p.p, "#d85bb7", "sign", show.sign);
+          state.store = makePolys(stores, (p) => p.p, "#ff9f1c", "store", show.store);
+          $("signCount").textContent = fmt(signs.length);
+          $("storeCount").textContent = fmt(stores.length);
+          scene.requestRender();
+        };
+        const rebuildWindows = () => {
+          if (state.exposureActive) {
+            if (state.window) state.window.show = false;
+            return;
+          }
+          if (!state.wData) return;
+          if (state.window) scene.primitives.remove(state.window);
+          const min = +$("windowConfidence").value,
+            windows = state.wData.windows.filter((p) => p.s >= min).slice(0, 20000),
+            a = Math.min(0.88, Math.max(0.7, +$("alpha").value * 0.9)),
+            blue = C.Color.fromCssColorString("#00e8f4"),
+            instances = windows.map(
+              (p) =>
+                new C.GeometryInstance({
+                  geometry: new C.PolygonGeometry({
+                    polygonHierarchy: new C.PolygonHierarchy(
+                      p.c.map((q) => C.Cartesian3.fromDegrees(q[0], q[1], q[2])),
+                    ),
+                    perPositionHeight: true,
+                    vertexFormat: C.PerInstanceColorAppearance.VERTEX_FORMAT,
+                  }),
+                  attributes: {
+                    color: C.ColorGeometryInstanceAttribute.fromColor(
+                      blue.withAlpha(a),
+                    ),
+                    distanceDisplayCondition:
+                      new C.DistanceDisplayConditionGeometryInstanceAttribute(0, 3500),
+                  },
+                  id: { kind: "window", props: p },
+                }),
+            ),
+            group = new C.PrimitiveCollection(),
+            surface = new C.Primitive({
+              geometryInstances: instances,
+              appearance: new C.PerInstanceColorAppearance({
+                translucent: true,
+                closed: false,
+                flat: true,
+                renderState: { depthTest: { enabled: false }, depthMask: false },
+              }),
+              asynchronous: true,
+              allowPicking: true,
+            }),
+            points = new C.PointPrimitiveCollection({
+              blendOption: C.BlendOption.OPAQUE_AND_TRANSLUCENT,
+            });
+          for (const p of windows) {
+            const n = p.c.length,
+              lon = p.c.reduce((s, q) => s + q[0], 0) / n,
+              lat = p.c.reduce((s, q) => s + q[1], 0) / n,
+              z = p.c.reduce((s, q) => s + q[2], 0) / n + 0.35;
+            points.add({
+              position: C.Cartesian3.fromDegrees(lon, lat, z),
+              pixelSize: 1.2,
+              color: blue.withAlpha(0.55),
+              outlineColor: C.Color.WHITE.withAlpha(0.1),
+              outlineWidth: 0.08,
+              scaleByDistance: new C.NearFarScalar(700, 1.05, 100000, 0.75),
+              distanceDisplayCondition: new C.DistanceDisplayCondition(1100, 100000),
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+              id: { kind: "window", props: p },
+            });
+          }
+          if (viewer.camera.positionCartographic.height < 16000) group.add(surface);
+          else surface.destroy();
+          group.add(points);
+          group.show = show.window;
+          scene.primitives.add(group);
+          state.window = group;
+          $("windowCount").textContent = fmt(windows.length);
+          scene.requestRender();
+        };
+        const buildLamps = () => {
+          if (state.lamp) scene.primitives.remove(state.lamp);
+          const d = state.lData,
+            group = new C.PrimitiveCollection(),
+            poles = new C.PolylineCollection(),
+            pts = new C.PointPrimitiveCollection({
+              blendOption: C.BlendOption.OPAQUE_AND_TRANSLUCENT,
+            }),
+            poleMaterial = C.Material.fromType("Color", {
+              color: C.Color.fromCssColorString("#9aa7ad").withAlpha(0.74),
+            });
+          for (const [id, lon, lat] of d.points) {
+            const props = { id, lon, lat };
+            if (
+              viewer.camera.positionCartographic.height < 16000 &&
+              Math.abs(
+                lon - C.Math.toDegrees(viewer.camera.positionCartographic.longitude),
+              ) < 0.045 &&
+              Math.abs(
+                lat - C.Math.toDegrees(viewer.camera.positionCartographic.latitude),
+              ) < 0.045
+            )
+              poles.add({
+                positions: [
+                  C.Cartesian3.fromDegrees(lon, lat, 0.1),
+                  C.Cartesian3.fromDegrees(lon, lat, 6.3),
+                ],
+                width: 1.1,
+                material: poleMaterial,
+                distanceDisplayCondition: new C.DistanceDisplayCondition(0, 3400),
+                id: { kind: "lamp", props },
+              });
+            pts.add({
+              position: C.Cartesian3.fromDegrees(lon, lat, d.display_height_m),
+              pixelSize: 2,
+              color: C.Color.fromCssColorString("#8ddcff").withAlpha(0.75),
+              outlineColor: C.Color.WHITE.withAlpha(0.15),
+              outlineWidth: 0,
+              scaleByDistance: new C.NearFarScalar(500, 1.1, 60000, 0.45),
+              translucencyByDistance: new C.NearFarScalar(1500, 0.9, 60000, 0.55),
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+              id: { kind: "lamp", props },
+            });
+          }
+          group.add(poles);
+          group.add(pts);
+          group.show = show.lamp;
+          scene.primitives.add(group);
+          state.lamp = group;
+          $("lampCount").textContent = fmt(d.count);
+        };
+        try {
+          const [w, f, l] = await Promise.all(
+            [
+              "./data-core/windows-index.json?v=20261023-memory-fix",
+              "./data-core/facade_objects.json?v=20261022-sha-tin-complete",
+              "./data-core/lampposts.json?v=20261205-full-hk",
+            ].map((u) =>
+              fetch(u).then(async (r) => {
+                if (!r.ok) throw Error(u);
+                const data = await r.json();
+                if (data.parts) {
+                  data.objects = (
+                    await Promise.all(
+                      data.parts.map((part) =>
+                        fetch("./" + part).then((response) => {
+                          if (!response.ok) throw Error(part);
+                          return response.json();
+                        }),
+                      ),
+                    )
+                  ).flat();
+                }
+                return data;
+              }),
+            ),
+          );
+          state.windowIndex = w;
+          state.wData = { count: w.count, windows: w.overview };
+          state.fData = f;
+          state.lData = l;
+          rebuildFacade();
+          rebuildWindows();
+          buildLamps();
+          $("status").textContent =
+            `香港十八区识别数据 ${fmt(w.count)} · 当前显示 ${$("windowCount").textContent} · ${fmt(f.count)} 个广告牌／店铺三维框 · ${fmt(l.count)} 个全港官方路灯`;
+        } catch (e) {
+          $("status").textContent = "数据加载失败，请刷新页面重试";
+          console.error(e);
+        }
+        let windowLoadVersion = 0,
+          windowRegion = "";
+        const loadNearbyWindows = async () => {
+          if (!state.windowIndex) return;
+          const c = viewer.camera.positionCartographic,
+            lon = C.Math.toDegrees(c.longitude),
+            lat = C.Math.toDegrees(c.latitude),
+            x = Math.floor(lon / 0.02),
+            y = Math.floor(lat / 0.02),
+            region = c.height > 16000 ? "overview" : x + "_" + y;
+          if (region === windowRegion) return;
+          windowRegion = region;
+          const version = ++windowLoadVersion;
+          try {
+            let rows;
+            if (region === "overview") rows = state.windowIndex.overview;
+            else {
+              const keys = [];
+              for (let dx = -1; dx <= 1; dx++)
+                for (let dy = -1; dy <= 1; dy++) {
+                  const k = x + dx + "_" + (y + dy);
+                  if (state.windowIndex.keys.includes(k)) keys.push(k);
+                }
+              const chunks = await Promise.all(
+                keys.map(async (k) =>
+                  (
+                    await Promise.all(
+                      state.windowIndex.paths[k].map((path) =>
+                        fetch("./" + path).then((r) => {
+                          if (!r.ok) throw Error(path);
+                          return r.json();
+                        }),
+                      ),
+                    )
+                  ).flat(),
+                ),
+              );
+              rows = chunks.flat();
+              rows.sort(
+                (a, b) =>
+                  Math.hypot(a.c[0][0] - lon, a.c[0][1] - lat) -
+                  Math.hypot(b.c[0][0] - lon, b.c[0][1] - lat),
+              );
+              rows = rows.slice(0, 20000);
+            }
+            if (version !== windowLoadVersion) return;
+            state.wData.windows = rows;
+            rebuildWindows();
+            rebuildFacade();
+            $("status").textContent =
+              "全港窗户 " +
+              fmt(state.wData.count) +
+              " · 当前视野显示 " +
+              $("windowCount").textContent +
+              " · 按位置分块加载";
+          } catch (e) {
+            windowRegion = "";
+            console.error(e);
+          }
+        };
+        viewer.camera.moveEnd.addEventListener(loadNearbyWindows);
+        viewer.camera.moveEnd.addEventListener(() => {
+          if (state.lData) buildLamps();
+        });
+        await loadNearbyWindows();
+        document.querySelectorAll("[data-layer-toggle]").forEach(
+          (input) =>
+            (input.onchange = () => {
+              const k = input.dataset.layerToggle,
+                on = input.checked;
+              if (k === "outline") {
+                show.outline = on;
+                if (state.building) state.building.showOutline = on;
+              } else if (k === "facade") {
+                show.window = on;
+                show.store = on;
+                if (state.window) state.window.show = on;
+                if (state.store) state.store.show = on;
+              } else {
+                show[k] = on;
+                if (state[k]) state[k].show = on;
+              }
+              scene.requestRender();
+            }),
+        );
+        $("reset").onclick = overview;
+        $("confidence").oninput = (e) =>
+          ($("confOut").value = (+e.target.value).toFixed(2));
+        $("windowConfidence").oninput = (e) =>
+          ($("windowConfOut").value = (+e.target.value).toFixed(2));
+        $("alpha").oninput = (e) =>
+          ($("alphaOut").value = Math.round(e.target.value * 100) + "%");
+        $("ntlAlpha").oninput = (e) => {
+          if (state.ntl) state.ntl.alpha = +e.target.value;
+          $("ntlOut").value = Math.round(e.target.value * 100) + "%";
+          scene.requestRender();
+        };
+        $("bldAlpha").oninput = (e) => {
+          const a = +e.target.value;
+          if (state.building)
+            state.building.style = new C.Cesium3DTileStyle({
+              color: `color('#a9b5bd', ${a.toFixed(2)})`,
+            });
+          $("bldOut").value = Math.round(a * 100) + "%";
+          $("bldState").textContent = `已加载 · ${Math.round(a * 100)}%`;
+          scene.requestRender();
+        };
+        $("apply").onclick = () => {
+          rebuildFacade();
+          rebuildWindows();
+          $("status").textContent =
+            `香港十八区识别数据 ${fmt(state.wData.count)} · 当前显示 ${$("windowCount").textContent} · ${fmt(state.fData.count)} 个广告牌／店铺三维框 · ${fmt(state.lData.count)} 个全港官方路灯`;
+        };
+        const detail = $("detail");
+        $("closeDetail").onclick = () => detail.classList.remove("open");
+        const handler = new C.ScreenSpaceEventHandler(scene.canvas);
+        handler.setInputAction((e) => {
+          const obj = scene.pick(e.position)?.id;
+          if (!obj?.kind) return;
+          const p = obj.props,
+            rows = [];
+          let title = obj.kind;
+          if (obj.kind === "sign" || obj.kind === "store") {
+            title = (obj.kind === "sign" ? "广告牌 " : "店铺 ") + p.id;
+            rows.push(
+              ["类别", obj.kind === "sign" ? "Sign / billboard" : "Storefront"],
+              ["置信度", p.conf.toFixed(3)],
+              ["宽 × 高", `${p.w.toFixed(2)} × ${p.h.toFixed(2)} m`],
+              ["来源立面", p.img],
+            );
+          } else if (obj.kind === "window") {
+            title = "窗户 " + p.id;
+            rows.push(
+              ["置信度", p.s.toFixed(3)],
+              ["识别视角", p.v],
+              ["瓦片", p.tile],
+              ["宽 × 高", `${p.w.toFixed(2)} × ${p.h.toFixed(2)} m`],
+              ["来源立面", p.img],
+            );
+          } else {
+            title = "路灯 " + p.id;
+            rows.push(["经度", p.lon.toFixed(7)], ["纬度", p.lat.toFixed(7)]);
+          }
+          $("detailTitle").textContent = title;
+          $("detailRows").innerHTML = rows
+            .map((r) => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`)
+            .join("");
+          detail.classList.add("open");
+        }, C.ScreenSpaceEventType.LEFT_CLICK);
+        let pan = false;
+        const stop = () => {
+          pan = false;
+          ctrl.enableRotate = true;
+        };
+        handler.setInputAction(
+          () => {
+            pan = true;
+            ctrl.enableRotate = false;
+          },
+          C.ScreenSpaceEventType.LEFT_DOWN,
+          C.KeyboardEventModifier.SHIFT,
+        );
+        handler.setInputAction(
+          (e) => {
+            if (!pan) return;
+            const dx = e.endPosition.x - e.startPosition.x,
+              dy = e.endPosition.y - e.startPosition.y,
+              d = Math.max(100, viewer.camera.positionCartographic.height),
+              m =
+                (2 *
+                  d *
+                  Math.tan((viewer.camera.frustum.fovy || C.Math.toRadians(60)) / 2)) /
+                Math.max(1, viewer.canvas.clientHeight);
+            viewer.camera.moveLeft(dx * m);
+            viewer.camera.moveUp(dy * m);
+            scene.requestRender();
+          },
+          C.ScreenSpaceEventType.MOUSE_MOVE,
+          C.KeyboardEventModifier.SHIFT,
+        );
+        handler.setInputAction(
+          stop,
+          C.ScreenSpaceEventType.LEFT_UP,
+          C.KeyboardEventModifier.SHIFT,
+        );
+        handler.setInputAction(stop, C.ScreenSpaceEventType.LEFT_UP);
+      })();
+    </script>
+  </body>
+</html>
